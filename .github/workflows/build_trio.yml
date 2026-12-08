@@ -2,6 +2,15 @@ name: 4. Build Trio
 run-name: Build Trio (${{ github.ref_name }})
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner"
+        type: choice
+        default: xcode-27
+        options:
+          - xcode-27
+          - xcode-27-xlarge
+          - macos-26-intel
   schedule:
     # Check for updates every Sunday
     #   Later logic builds if there are updates or if it is the 2nd Sunday of the month
@@ -180,6 +189,9 @@ jobs:
       name: Check certificates
       uses: ./.github/workflows/create_certs.yml
       secrets: inherit
+      with:
+        # scheduled runs have no inputs
+        runner: ${{ inputs.runner || 'xcode-27' }}
       if: |
         github.event_name == 'workflow_dispatch' ||
           (vars.SCHEDULED_BUILD != 'false' && needs.check_status.outputs.IS_SECOND_IN_MONTH == 'true') ||
@@ -189,7 +201,7 @@ jobs:
   build:
     name: Build
     needs: [check_certs, check_status]
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     permissions:
       contents: write
     if:
@@ -199,7 +211,15 @@ jobs:
         (vars.SCHEDULED_SYNC != 'false' && needs.check_status.outputs.NEW_COMMITS == 'true' )
     steps:
       - name: Select Xcode version
-        run: "sudo xcode-select --switch /Applications/Xcode_27.0.app/Contents/Developer"
+        env:
+          RUNNER: ${{ inputs.runner || 'xcode-27' }}
+        run: |
+          # GitHub's Intel Macs don't have Xcode 27
+          case "$RUNNER" in
+            macos-26-intel) XCODE=26.6 ;;
+            *)              XCODE=27.0 ;;
+          esac
+          sudo xcode-select --switch /Applications/Xcode_$XCODE.app/Contents/Developer
       
       - name: Checkout Repo for building
         uses: actions/checkout@v5

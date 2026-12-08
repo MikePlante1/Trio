@@ -2,17 +2,28 @@ name: 2. Add Identifiers
 run-name: Add Identifiers (${{ github.ref_name }})
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner"
+        type: choice
+        default: xcode-27
+        options:
+          - xcode-27
+          - xcode-27-xlarge
+          - macos-26-intel
 
 jobs:
   validate:
     name: Validate
     uses: ./.github/workflows/validate_secrets.yml
     secrets: inherit
+    with:
+      runner: ${{ inputs.runner }}
 
   identifiers:
     name: Add Identifiers
     needs: validate
-    runs-on: xcode-27
+    runs-on: ${{ inputs.runner }}
     steps:
       # Checks-out the repo
       - name: Checkout Repo
